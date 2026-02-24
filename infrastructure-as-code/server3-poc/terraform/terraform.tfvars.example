@@ -1,0 +1,35 @@
+# Server 3 Configuration Example
+# Copy this file to terraform.tfvars and customize
+
+# Server Configuration
+server_ip = "74.208.234.121"
+server_name = "loadbalancer-server-3"
+
+# SSH Configuration
+ssh_user = "root"
+ssh_private_key_path = "~/.ssh/id_rsa"
+ssh_public_key_path = "~/.ssh/id_rsa.pub"
+
+# Security
+allowed_ssh_ips = ["0.0.0.0/0"]  # Change to your IP for security!
+
+# HAProxy Configuration
+haproxy_stats_password = "YourSecureStatsPassword2025!"
+
+# Backend Servers
+server1_ip = "217.154.252.167"
+server1_grafana_port = "3000"
+
+server2_ip = "74.208.113.3"
+server2_grafana_port = "3000"
+
+# Load Balancer Settings
+lb_algorithm = "roundrobin"
+health_check_interval = "5000"
+
+# DNS Configuration
+dns_domain = "monitoring.local"
+
+# Backup Configuration
+enable_automated_backups = true
+backup_retention_days = 7

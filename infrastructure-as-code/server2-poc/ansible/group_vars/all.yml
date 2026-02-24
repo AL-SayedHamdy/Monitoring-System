@@ -1,0 +1,158 @@
+---
+# Global variables for all hosts
+# These can be overridden in host_vars or at runtime
+
+# System Configuration
+system_timezone: "UTC"
+system_locale: "en_US.UTF-8"
+
+# Docker Configuration
+docker_edition: "ce"
+docker_channel: "stable"
+docker_compose_version: "2.23.0"
+docker_users:
+  - "{{ ansible_user }}"
+  - monitoring
+
+# Directory Structure
+monitoring_base_dir: "/opt/monitoring"
+monitoring_config_dir: "{{ monitoring_base_dir }}/config"
+monitoring_data_dir: "{{ monitoring_base_dir }}/data"
+monitoring_logs_dir: "{{ monitoring_base_dir }}/logs"
+monitoring_backup_dir: "{{ monitoring_base_dir }}/backups"
+
+# Monitoring Stack Configuration
+monitoring_stack:
+  network_name: "postgres_monitoring"
+  network_subnet: "172.28.0.0/16"
+
+# Grafana Configuration
+grafana:
+  version: "latest"
+  port: 3000
+  admin_user: "admin"
+  admin_password: "{{ vault_grafana_admin_password | default('SecurePass2024!') }}"
+  anonymous_enabled: false
+  analytics_enabled: false
+  plugins:
+    - grafana-clock-panel
+    - grafana-piechart-panel
+    - grafana-worldmap-panel
+
+# Prometheus Configuration
+prometheus:
+  version: "latest"
+  port: 9090
+  retention_time: "30d"
+  retention_size: "10GB"
+  scrape_interval: "15s"
+  evaluation_interval: "30s"
+  external_labels:
+    monitor: "server2-backup"
+    environment: "production"
+
+# Loki Configuration
+loki:
+  version: "latest"
+  port: 3100
+  retention_period: "168h"  # 7 days
+  chunk_idle_period: "1h"
+  max_chunk_age: "1h"
+
+# Node Exporter Configuration
+node_exporter:
+  version: "latest"
+  port: 9100
+  collectors:
+    - filesystem
+    - meminfo
+    - loadavg
+    - netstat
+    - stat
+    - time
+    - uname
+    - vmstat
+
+# cAdvisor Configuration
+cadvisor:
+  version: "v0.47.0"
+  port: 8080
+  storage_duration: "5m"
+  housekeeping_interval: "10s"
+
+# PostgreSQL Exporter Configuration
+postgres_exporter:
+  version: "latest"
+  port: 9187
+  auto_discover_databases: true
+  include_databases:
+    - postgres
+    - fandom_tracking
+
+# Security Configuration
+security:
+  firewall_enabled: true
+  fail2ban_enabled: true
+  ssh_password_auth: false
+  ssh_permit_root_login: false
+
+firewall_rules:
+  - { port: 22, proto: tcp, comment: "SSH" }
+  - { port: 3000, proto: tcp, comment: "Grafana" }
+  - { port: 9090, proto: tcp, comment: "Prometheus" }
+  - { port: 9100, proto: tcp, comment: "Node Exporter" }
+  - { port: 9187, proto: tcp, comment: "PostgreSQL Exporter" }
+  - { port: 8080, proto: tcp, comment: "cAdvisor" }
+  - { port: 3100, proto: tcp, comment: "Loki" }
+
+fail2ban:
+  maxretry: 3
+  findtime: 600
+  bantime: 3600
+  ignoreip:
+    - "127.0.0.1/8"
+    - "::1"
+
+# Backup Configuration
+backup:
+  enabled: true
+  schedule: "0 2 * * *"  # 2 AM daily
+  retention_days: 7
+  compress: true
+  destinations:
+    - "{{ monitoring_backup_dir }}"
+
+# Logging Configuration
+logging:
+  driver: "json-file"
+  options:
+    max_size: "10m"
+    max_file: "3"
+    compress: "true"
+
+# Alert Configuration
+alerting:
+  enabled: false  # Set to true when AlertManager is configured
+  email_enabled: false
+  discord_enabled: false
+  slack_enabled: false
+
+# Performance Tuning
+performance:
+  vm_max_map_count: 262144
+  fs_file_max: 2097152
+  net_core_somaxconn: 32768
+  net_ipv4_tcp_max_syn_backlog: 8096
+
+# Server IPs
+server_ips:
+  server1: "217.154.252.167"
+  server2: "74.208.113.3"
+  server3: "74.208.234.121"
+
+# Tags for identification
+tags:
+  environment: production
+  purpose: monitoring
+  managed_by: ansible
+  server: server-2

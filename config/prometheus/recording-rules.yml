@@ -1,0 +1,55 @@
+groups:
+  - name: postgres_aggregations
+    interval: 30s
+    rules:
+      # Connection metrics
+      - record: postgres:connections:usage_ratio
+        expr: sum(pg_connections_by_database_total_connections) / sum(pg_settings_max_connections)
+
+      - record: postgres:connections:active_ratio
+        expr: sum(pg_connections_by_database_active_connections) / sum(pg_connections_by_database_total_connections)
+
+      # Per-database connection metrics
+      - record: postgres:connections:by_database
+        expr: pg_connections_by_database_total_connections
+
+      # Performance metrics
+      - record: postgres:cache:hit_ratio
+        expr: |
+          sum(pg_stat_database_blks_hit) /
+          (sum(pg_stat_database_blks_hit) + sum(pg_stat_database_blks_read))
+
+      - record: postgres:transactions:rate
+        expr: |
+          sum(rate(pg_stat_database_xact_commit[5m])) +
+          sum(rate(pg_stat_database_xact_rollback[5m]))
+
+      - record: postgres:transactions:rollback_ratio
+        expr: |
+          sum(rate(pg_stat_database_xact_rollback[5m])) /
+          (sum(rate(pg_stat_database_xact_commit[5m])) + sum(rate(pg_stat_database_xact_rollback[5m])))
+
+      # Size metrics
+      - record: postgres:database:total_size_bytes
+        expr: sum(pg_database_size_bytes)
+
+      - record: postgres:database:growth_rate_1h
+        expr: rate(pg_database_size_bytes[1h])
+
+      # Query performance (requires pg_stat_statements)
+      - record: postgres:queries:mean_time_seconds
+        expr: avg(pg_stat_statements_mean_exec_time_seconds)
+
+      - record: postgres:queries:calls_per_second
+        expr: sum(rate(pg_stat_statements_calls_total[5m]))
+
+      # Per-database query performance
+      - record: postgres:queries:stats_by_database
+        expr: pg_database_query_stats_avg_query_time
+
+      - record: postgres:slow_queries:by_database
+        expr: pg_slow_query_count_by_db_count
+
+      # Deadlock rate
+      - record: postgres:deadlocks:rate
+        expr: sum(rate(pg_stat_database_deadlocks[5m]))

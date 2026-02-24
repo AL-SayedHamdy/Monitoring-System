@@ -1,0 +1,164 @@
+# Custom queries for postgres_exporter - Query Analytics
+# Monitors all databases on the server with database-specific metrics
+
+# Top queries across all databases with database identification
+pg_stat_statements_top_queries:
+  query: |
+    SELECT
+      COALESCE(d.datname, 'cluster') as database,
+      s.queryid::text,
+      LEFT(s.query, 50) as short_query,
+      s.calls,
+      s.total_exec_time,
+      s.mean_exec_time,
+      s.rows
+    FROM pg_stat_statements s
+    LEFT JOIN pg_database d ON d.oid = s.dbid
+    WHERE s.query !~ '^(COPY|COMMIT|BEGIN|VACUUM|SET|SHOW|RESET|DISCARD)'
+      AND d.datname IN ('postgres', 'fandom_tracking')
+    ORDER BY s.total_exec_time DESC
+    LIMIT 50
+  metrics:
+    - database:
+        usage: "LABEL"
+        description: "Database name"
+    - queryid:
+        usage: "LABEL"
+        description: "Query ID"
+    - short_query:
+        usage: "LABEL"
+        description: "Query text (truncated)"
+    - calls:
+        usage: "GAUGE"
+        description: "Number of executions"
+    - total_exec_time:
+        usage: "GAUGE"
+        description: "Total execution time"
+    - mean_exec_time:
+        usage: "GAUGE"
+        description: "Mean execution time"
+    - rows:
+        usage: "GAUGE"
+        description: "Total rows returned"
+
+# Slow query count per database
+pg_slow_query_count_by_db:
+  query: |
+    SELECT
+      COALESCE(d.datname, 'unknown') as database,
+      COUNT(*) as count
+    FROM pg_stat_statements s
+    LEFT JOIN pg_database d ON d.oid = s.dbid
+    WHERE s.mean_exec_time > 1000
+      AND d.datname IN ('postgres', 'fandom_tracking')
+    GROUP BY d.datname
+  metrics:
+    - database:
+        usage: "LABEL"
+        description: "Database name"
+    - count:
+        usage: "GAUGE"
+        description: "Number of slow queries (>1s)"
+
+# Database-specific connection analysis
+pg_connections_by_database:
+  query: |
+    SELECT
+      datname as database,
+      COUNT(*) FILTER (WHERE state = 'active') as active_connections,
+      COUNT(*) FILTER (WHERE state = 'idle') as idle_connections,
+      COUNT(*) FILTER (WHERE state = 'idle in transaction') as idle_in_transaction,
+      COUNT(*) as total_connections
+    FROM pg_stat_activity
+    WHERE datname IN ('postgres', 'fandom_tracking')
+    GROUP BY datname
+  metrics:
+    - database:
+        usage: "LABEL"
+        description: "Database name"
+    - active_connections:
+        usage: "GAUGE"
+        description: "Number of active connections"
+    - idle_connections:
+        usage: "GAUGE"
+        description: "Number of idle connections"
+    - idle_in_transaction:
+        usage: "GAUGE"
+        description: "Number of idle in transaction connections"
+    - total_connections:
+        usage: "GAUGE"
+        description: "Total number of connections"
+
+# Query performance by database
+pg_database_query_stats:
+  query: |
+    SELECT
+      d.datname as database,
+      COUNT(DISTINCT s.queryid) as unique_queries,
+      SUM(s.calls) as total_calls,
+      AVG(s.mean_exec_time) as avg_query_time,
+      MAX(s.max_exec_time) as max_query_time,
+      SUM(s.rows) as total_rows_returned
+    FROM pg_stat_statements s
+    JOIN pg_database d ON d.oid = s.dbid
+    WHERE d.datname IN ('postgres', 'fandom_tracking')
+    GROUP BY d.datname
+  metrics:
+    - database:
+        usage: "LABEL"
+        description: "Database name"
+    - unique_queries:
+        usage: "GAUGE"
+        description: "Number of unique queries"
+    - total_calls:
+        usage: "GAUGE"
+        description: "Total query executions"
+    - avg_query_time:
+        usage: "GAUGE"
+        description: "Average query execution time"
+    - max_query_time:
+        usage: "GAUGE"
+        description: "Maximum query execution time"
+    - total_rows_returned:
+        usage: "GAUGE"
+        description: "Total rows returned"
+
+# Table bloat by database
+pg_table_bloat_by_database:
+  query: |
+    SELECT
+      current_database() as database,
+      schemaname,
+      relname as tablename,
+      n_dead_tup as dead_tuples,
+      n_live_tup as live_tuples,
+      CASE
+        WHEN n_live_tup > 0
+        THEN (n_dead_tup::float / n_live_tup::float) * 100
+        ELSE 0
+      END as bloat_percentage
+    FROM pg_stat_user_tables
+    WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+      AND n_live_tup > 1000
+      AND n_dead_tup > 100
+    ORDER BY n_dead_tup DESC
+    LIMIT 20
+  metrics:
+    - database:
+        usage: "LABEL"
+        description: "Database name"
+    - schemaname:
+        usage: "LABEL"
+        description: "Schema name"
+    - tablename:
+        usage: "LABEL"
+        description: "Table name"
+    - dead_tuples:
+        usage: "GAUGE"
+        description: "Number of dead tuples"
+    - live_tuples:
+        usage: "GAUGE"
+        description: "Number of live tuples"
+    - bloat_percentage:
+        usage: "GAUGE"
+        description: "Bloat percentage"

@@ -1,0 +1,11 @@
+---
+# Ansible Inventory for Server 3
+all:
+  hosts:
+    server3:
+      ansible_host: 74.208.234.121
+      ansible_user: root
+      ansible_python_interpreter: /usr/bin/python3
+
+  vars:
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no'

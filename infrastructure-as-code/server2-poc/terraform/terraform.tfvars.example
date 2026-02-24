@@ -1,0 +1,68 @@
+# Terraform Variables for Server 2 (VPS Setup)
+# Copy this file to terraform.tfvars and update with your values
+
+# VPS Server Configuration
+server_name  = "monitoring-server-2"
+server_ip    = "74.208.113.3"
+server_specs = "4 vCPU, 8GB RAM, 100GB SSD, Ubuntu 22.04"
+
+# SSH Configuration
+ssh_user             = "root"
+ssh_public_key_path  = "~/.ssh/server2_ed25519.pub"
+ssh_private_key_path = "~/.ssh/server2_ed25519"
+
+# Security Configuration
+allowed_ssh_ips = [
+  "0.0.0.0/0"  # WARNING: Change this to your IP address!
+  # "YOUR_IP/32",
+  # "OFFICE_IP/24"
+]
+
+allowed_grafana_ips = [
+  "0.0.0.0/0"  # WARNING: Consider restricting this
+]
+
+# Monitoring Stack Versions
+docker_compose_version = "2.23.0"
+grafana_version       = "latest"  # Or specific: "10.2.0"
+prometheus_version    = "latest"  # Or specific: "v2.48.0"
+loki_version         = "latest"  # Or specific: "2.9.3"
+node_exporter_version = "latest"  # Or specific: "v1.7.0"
+cadvisor_version     = "v0.47.0"
+
+# Grafana Configuration
+grafana_admin_password = "ChangeThisSecurePassword123!"
+
+# Prometheus Configuration
+prometheus_retention_days   = 30
+prometheus_scrape_interval = "15s"
+
+# Server 1 Configuration (what we're monitoring)
+server1_ip           = "217.154.252.167"
+server1_postgres_port = "6432"
+
+# Database Monitoring Configuration
+# Format: postgresql://username:password@host:port/database?sslmode=disable
+# Note: URL-encode special characters in password
+postgres_connection_string = "postgresql://postgres:YourEncodedPassword@217.154.252.167:6432/postgres?sslmode=disable"
+
+# Backup Configuration
+enable_automated_backups = true
+backup_retention_days   = 7
+
+# Alerting Configuration (optional)
+alert_email         = "your-email@example.com"
+discord_webhook_url = "https://discord.com/api/webhooks/YOUR_WEBHOOK_URL"
+
+# Tags for resource organization
+tags = {
+  Environment = "production"
+  Purpose     = "monitoring-backup"
+  ManagedBy   = "terraform"
+  Server      = "server-2"
+  Owner       = "infrastructure-team"
+  CostCenter  = "engineering"
+}
+
+# No cloud provider tokens needed for VPS setup
+# All configuration is done via SSH

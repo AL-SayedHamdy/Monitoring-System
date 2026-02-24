@@ -1,0 +1,184 @@
+---
+# Global variables for Server 1 (Production Primary)
+# PostgreSQL Primary + pgpool2 + Full Monitoring Stack
+
+# System Configuration
+system_timezone: "UTC"
+system_locale: "en_US.UTF-8"
+server_name: "server1"
+
+# Server IPs
+server_ips:
+  server1: "217.154.252.167"
+  server2: "74.208.113.3"
+  server3: "74.208.234.121"
+
+# Docker Configuration
+docker_edition: "ce"
+docker_channel: "stable"
+docker_users:
+  - "{{ ansible_user }}"
+  - jet
+
+# Directory Structure
+monitoring_base_dir: "/opt/monitoring"
+monitoring_config_dir: "{{ monitoring_base_dir }}/config"
+monitoring_data_dir: "{{ monitoring_base_dir }}/data"
+
+# PostgreSQL Primary Configuration
+postgresql:
+  version: "14"
+  port: 5432
+  data_dir: "/var/lib/postgresql/14/main"
+  config_dir: "/etc/postgresql/14/main"
+  max_connections: 200
+  shared_buffers: "512MB"
+  effective_cache_size: "1536MB"
+  maintenance_work_mem: "128MB"
+  checkpoint_completion_target: 0.9
+  wal_buffers: "16MB"
+  default_statistics_target: 100
+  random_page_cost: 1.1
+  effective_io_concurrency: 200
+  work_mem: "2621kB"
+  min_wal_size: "1GB"
+  max_wal_size: "4GB"
+  max_worker_processes: 4
+  max_parallel_workers_per_gather: 2
+  max_parallel_workers: 4
+  wal_level: "replica"
+  max_wal_senders: 5
+  wal_keep_size: "1GB"
+  archive_mode: "on"
+  # Replication user
+  replica_user: "replicator"
+  replica_password: "{{ vault_replica_password | default('ReplicaSecure2025!') }}"
+  # Replica hosts allowed
+  replica_hosts:
+    - "{{ server_ips.server3 }}/32"
+
+# pgpool2 Configuration
+pgpool:
+  port: 6432
+  num_init_children: 32
+  max_pool: 4
+  child_life_time: 300
+  connection_life_time: 0
+  client_idle_limit: 0
+  enable_pool_hba: "on"
+  pool_passwd: "/etc/pgpool2/pool_passwd"
+  load_balance_mode: "on"
+  sr_check_period: 10
+  health_check_period: 10
+  health_check_timeout: 5
+  health_check_user: "postgres"
+  health_check_max_retries: 3
+  log_destination: "syslog"
+  log_connections: "on"
+  log_hostname: "on"
+  log_statement: "on"
+
+# pgBackRest Configuration
+pgbackrest:
+  stanza: "production"
+  repo_path: "/var/lib/pgbackrest"
+  retention_full: 2
+  retention_diff: 7
+  compress_type: "lz4"
+  compress_level: 6
+  process_max: 2
+  log_level_console: "info"
+  log_level_file: "detail"
+  archive_async: "y"
+  archive_push_queue_max: "4GB"
+  backup_schedule_full: "0 2 * * 0"  # Sunday 2 AM
+  backup_schedule_diff: "0 2 * * 1-6"  # Mon-Sat 2 AM
+
+# Prometheus Configuration
+prometheus:
+  version: "latest"
+  port: 9090
+  retention_time: "30d"
+  retention_size: "10GB"
+  scrape_interval: "15s"
+  evaluation_interval: "15s"
+  external_labels:
+    monitor: "fandom-postgres"
+    environment: "production"
+
+# Grafana Configuration
+grafana:
+  version: "latest"
+  port: 3000
+  admin_user: "admin"
+  admin_password: "{{ vault_grafana_admin_password | default('SecureGrafana2025!') }}"
+  anonymous_enabled: false
+  plugins:
+    - grafana-clock-panel
+    - grafana-piechart-panel
+
+# Node Exporter Configuration
+node_exporter:
+  version: "latest"
+  port: 9100
+
+# cAdvisor Configuration
+cadvisor:
+  version: "v0.47.0"
+  port: 8080
+
+# PostgreSQL Exporter Configuration
+postgres_exporter:
+  version: "latest"
+  port: 9187
+  data_source: "postgresql://postgres_exporter:{{ vault_pg_exporter_password | default('ExporterSecure2025!') }}@localhost:5432/postgres?sslmode=disable"
+
+# Loki Configuration
+loki:
+  version: "latest"
+  port: 3100
+  retention_period: "168h"
+
+# Security Configuration
+security:
+  firewall_enabled: true
+  fail2ban_enabled: true
+
+firewall_rules:
+  - { port: 22, proto: tcp, comment: "SSH" }
+  - { port: 5432, proto: tcp, comment: "PostgreSQL" }
+  - { port: 6432, proto: tcp, comment: "pgpool2" }
+  - { port: 3000, proto: tcp, comment: "Grafana" }
+  - { port: 9090, proto: tcp, comment: "Prometheus" }
+  - { port: 9100, proto: tcp, comment: "Node Exporter" }
+  - { port: 9187, proto: tcp, comment: "PostgreSQL Exporter" }
+  - { port: 8080, proto: tcp, comment: "cAdvisor" }
+  - { port: 3100, proto: tcp, comment: "Loki" }
+
+fail2ban:
+  maxretry: 3
+  findtime: 600
+  bantime: 3600
+  ignoreip:
+    - "127.0.0.1/8"
+    - "::1"
+    - "{{ server_ips.server2 }}"
+    - "{{ server_ips.server3 }}"
+
+# Logging Configuration
+logging:
+  journal_max_use: "500M"
+
+# Performance Tuning
+performance:
+  vm_max_map_count: 262144
+  fs_file_max: 2097152
+  net_core_somaxconn: 32768
+  net_ipv4_tcp_max_syn_backlog: 8096
+
+# Tags
+tags:
+  environment: production
+  purpose: primary-database
+  managed_by: ansible
+  server: server-1

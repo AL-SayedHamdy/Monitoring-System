@@ -1,0 +1,42 @@
+# Example Terraform Variables for Server 1
+# Copy this file to terraform.tfvars and fill in your values
+
+# Server Configuration
+server_name = "production-server-1"
+server_ip   = "217.154.252.167"
+
+# SSH Configuration
+ssh_user             = "root"
+ssh_private_key_path = "~/.ssh/server1_ed25519"
+ssh_public_key_path  = "~/.ssh/server1_ed25519.pub"
+
+# PostgreSQL Configuration
+postgresql_version = "14"
+postgresql_port    = 5432
+pgpool_port        = 6432
+
+# Replication Configuration
+replica_user     = "replicator"
+replica_password = "YourSecureReplicaPassword"
+
+# Monitoring Stack Versions
+grafana_version       = "latest"
+prometheus_version    = "latest"
+loki_version          = "latest"
+node_exporter_version = "latest"
+cadvisor_version      = "v0.47.0"
+
+# Security
+grafana_admin_password = "YourSecureGrafanaPassword"
+
+# Prometheus Configuration
+prometheus_retention_days  = 30
+prometheus_scrape_interval = "15s"
+
+# Other Server IPs
+server2_ip = "74.208.113.3"
+server3_ip = "74.208.234.121"
+
+# pgBackRest Configuration
+pgbackrest_retention_full = 2
+pgbackrest_retention_diff = 7

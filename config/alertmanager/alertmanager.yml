@@ -1,0 +1,81 @@
+# AlertManager Configuration
+# Handles alert routing and notifications
+
+global:
+  resolve_timeout: 5m
+  # SMTP configuration (uncomment and configure for email alerts)
+  # smtp_from: 'alerts@example.com'
+  # smtp_smarthost: 'smtp.gmail.com:587'
+  # smtp_auth_username: 'your-email@gmail.com'
+  # smtp_auth_password: 'your-app-password'
+
+# Default route configuration
+route:
+  group_by: ['alertname', 'severity', 'service']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 12h
+  receiver: 'discord'
+
+  routes:
+    # Critical alerts - immediate notification to Discord
+    - match:
+        severity: critical
+      receiver: 'discord-critical'
+      group_wait: 0s
+      repeat_interval: 1h
+
+    # Container alerts - send to Discord
+    - match:
+        service: docker
+      receiver: 'discord'
+      group_wait: 30s
+      repeat_interval: 4h
+
+    # Database alerts - send to Discord
+    - match:
+        service: postgresql
+      receiver: 'discord'
+      group_wait: 30s
+      repeat_interval: 4h
+
+    # Warning alerts
+    - match:
+        severity: warning
+      receiver: 'discord'
+      group_wait: 5m
+      repeat_interval: 12h
+
+# Receivers configuration
+receivers:
+  # Discord receiver for all alerts
+  - name: 'discord'
+    webhook_configs:
+      - url: 'https://discord.com/api/webhooks/1425851051470487582/8gsl9wlbc_W8ufsTBknJKKORGbO1yhVdQhu1j5xWCdsZ-Gy1tFEagcYtvA0uTSHfFloJ'
+        send_resolved: true
+
+  # Discord receiver for critical alerts (same webhook, will show CRITICAL in message)
+  - name: 'discord-critical'
+    webhook_configs:
+      - url: 'https://discord.com/api/webhooks/1425851051470487582/8gsl9wlbc_W8ufsTBknJKKORGbO1yhVdQhu1j5xWCdsZ-Gy1tFEagcYtvA0uTSHfFloJ'
+        send_resolved: true
+
+# Inhibition rules - prevent alert storms
+inhibit_rules:
+  # If database is down, inhibit other database alerts
+  - source_match:
+      alertname: 'PostgreSQLDown'
+    target_match_re:
+      alertname: 'PostgreSQL.*'
+    equal: ['instance']
+
+  # Critical alerts inhibit warnings for same service
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'service']
+
+# Templates (optional)
+templates:
+  # - '/etc/alertmanager/templates/*.tmpl'

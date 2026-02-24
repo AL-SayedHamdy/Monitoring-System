@@ -1,0 +1,75 @@
+# Prometheus Configuration
+# Main configuration for metrics collection
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: 'fandom-postgres'
+    environment: 'production'
+
+# Alerting configuration (disabled - using Grafana alerting instead)
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets:
+#             - alertmanager:9093
+
+# Load rules files
+rule_files:
+  - '/etc/prometheus/alerts.yml'
+  - '/etc/prometheus/recording-rules.yml'
+
+# Scrape configurations
+scrape_configs:
+  # PostgreSQL metrics
+  - job_name: 'postgresql'
+    static_configs:
+      - targets: ['postgres_exporter:9187']
+        labels:
+          instance: 'primary'
+
+  # Self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # System metrics from remote server (Server 1)
+  - job_name: 'node'
+    static_configs:
+      - targets: ['217.154.252.167:9100']
+        labels:
+          instance: 'server1'
+      - targets: ['node_exporter:9100']
+        labels:
+          instance: 'local-server'
+
+  # Docker Container Metrics
+  - job_name: 'cadvisor'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['cadvisor:8080']
+        labels:
+          instance: 'monitoring-host'
+
+  # Blackbox probing (optional - uncomment when blackbox_exporter is running)
+  # - job_name: 'blackbox_http'
+  #   metrics_path: /probe
+  #   params:
+  #     module: [http_2xx]
+  #   static_configs:
+  #     - targets:
+  #         - http://grafana:3000
+  #         - http://postgres_exporter:9187/metrics
+  #   relabel_configs:
+  #     - source_labels: [__address__]
+  #       target_label: __param_target
+  #     - source_labels: [__param_target]
+  #       target_label: instance
+  #     - target_label: __address__
+  #       replacement: blackbox_exporter:9115
+
+  # Loki metrics (optional - uncomment when loki is running)
+  # - job_name: 'loki'
+  #   static_configs:
+  #     - targets: ['loki:3100']

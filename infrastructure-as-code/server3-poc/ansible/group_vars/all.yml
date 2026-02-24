@@ -1,0 +1,189 @@
+---
+# Global variables for Server 3 (PostgreSQL Replica + Load Balancer + DNS)
+# These can be overridden in host_vars or at runtime
+
+# System Configuration
+system_timezone: "UTC"
+system_locale: "en_US.UTF-8"
+server_name: "server3"
+
+# Server IPs
+server_ips:
+  server1: "217.154.252.167"
+  server2: "74.208.113.3"
+  server3: "74.208.234.121"
+
+# Docker Configuration
+docker_edition: "ce"
+docker_channel: "stable"
+docker_users:
+  - "{{ ansible_user }}"
+
+# PostgreSQL Replica Configuration
+postgresql:
+  version: "14"
+  port: 5432
+  data_dir: "/var/lib/postgresql/14/main"
+  config_dir: "/etc/postgresql/14/main"
+  replica_user: "replicator"
+  replica_password: "{{ vault_replica_password | default('ReplicaSecure2025!') }}"
+  primary_host: "{{ server_ips.server1 }}"
+  primary_port: 5432
+  max_connections: 200
+  shared_buffers: "256MB"
+  effective_cache_size: "768MB"
+  maintenance_work_mem: "64MB"
+  checkpoint_completion_target: 0.7
+  wal_buffers: "16MB"
+  default_statistics_target: 100
+  random_page_cost: 1.1
+  effective_io_concurrency: 200
+  work_mem: "1310kB"
+  min_wal_size: "1GB"
+  max_wal_size: "4GB"
+  max_worker_processes: 2
+  max_parallel_workers_per_gather: 1
+  max_parallel_workers: 2
+  hot_standby: "on"
+  hot_standby_feedback: "on"
+
+# pgBackRest Configuration
+pgbackrest:
+  stanza: "production"
+  repo_path: "/var/lib/pgbackrest"
+  repo_type: "posix"
+  retention_full: 2
+  retention_diff: 7
+  primary_host: "{{ server_ips.server1 }}"
+  log_level_console: "info"
+  log_level_file: "detail"
+  compress_type: "lz4"
+  compress_level: 6
+  process_max: 2
+
+# HAProxy Configuration
+haproxy:
+  version: "2.8"
+  stats_port: 8404
+  stats_uri: "/stats"
+  stats_refresh: "5s"
+  stats_user: "admin"
+  stats_password: "{{ vault_haproxy_stats_password | default('HaproxyStats2025!') }}"
+  algorithm: "roundrobin"
+  health_check_interval: "5s"
+  health_check_timeout: "3s"
+  health_check_rise: 2
+  health_check_fall: 3
+  ssl_enabled: true
+  ssl_cert_path: "/etc/haproxy/certs"
+  ssl_cert_file: "monitoring.pem"
+  timeout_connect: "5s"
+  timeout_client: "50s"
+  timeout_server: "50s"
+
+# Backend Servers for HAProxy
+backends:
+  server1:
+    name: "server1-grafana"
+    ip: "{{ server_ips.server1 }}"
+    port: 3000
+    check: true
+    backup: false
+    weight: 100
+  server2:
+    name: "server2-grafana"
+    ip: "{{ server_ips.server2 }}"
+    port: 3000
+    check: true
+    backup: true
+    weight: 100
+
+# dnsmasq Configuration
+dnsmasq:
+  enabled: true
+  domain: "monitoring.local"
+  listen_address: "0.0.0.0"
+  dns_records:
+    - { name: "monitoring.local", ip: "{{ server_ips.server3 }}" }
+    - { name: "grafana.local", ip: "{{ server_ips.server3 }}" }
+    - { name: "server1.fandom.local", ip: "{{ server_ips.server1 }}" }
+    - { name: "server2.fandom.local", ip: "{{ server_ips.server2 }}" }
+    - { name: "server3.fandom.local", ip: "{{ server_ips.server3 }}" }
+  upstream_dns:
+    - "8.8.8.8"
+    - "8.8.4.4"
+    - "1.1.1.1"
+
+# Node Exporter Configuration
+node_exporter:
+  version: "1.7.0"
+  port: 9100
+  textfile_dir: "/var/lib/node_exporter/textfile_collector"
+
+# cAdvisor Configuration
+cadvisor:
+  version: "v0.47.0"
+  port: 8080
+  storage_duration: "5m"
+  housekeeping_interval: "10s"
+
+# Security Configuration
+security:
+  firewall_enabled: true
+  fail2ban_enabled: true
+  ssh_password_auth: false
+  ssh_permit_root_login: false
+
+firewall_rules:
+  - { port: 22, proto: tcp, comment: "SSH" }
+  - { port: 80, proto: tcp, comment: "HTTP" }
+  - { port: 443, proto: tcp, comment: "HTTPS" }
+  - { port: 8404, proto: tcp, comment: "HAProxy Stats" }
+  - { port: 53, proto: tcp, comment: "DNS TCP" }
+  - { port: 53, proto: udp, comment: "DNS UDP" }
+  - { port: 5432, proto: tcp, comment: "PostgreSQL" }
+  - { port: 9100, proto: tcp, comment: "Node Exporter" }
+  - { port: 8080, proto: tcp, comment: "cAdvisor" }
+
+fail2ban:
+  maxretry: 3
+  findtime: 600
+  bantime: 3600
+  ignoreip:
+    - "127.0.0.1/8"
+    - "::1"
+    - "{{ server_ips.server1 }}"
+    - "{{ server_ips.server2 }}"
+
+# Backup Configuration
+backup:
+  enabled: true
+  schedule: "0 2 * * *"
+  retention_days: 7
+  compress: true
+  directories:
+    - "/etc/haproxy"
+    - "/etc/dnsmasq.d"
+    - "/etc/postgresql"
+    - "/var/lib/pgbackrest"
+
+# Logging Configuration
+logging:
+  haproxy_log_level: "info"
+  dnsmasq_log_queries: false
+  syslog_enabled: true
+  journal_max_use: "500M"
+
+# Performance Tuning
+performance:
+  vm_max_map_count: 262144
+  fs_file_max: 2097152
+  net_core_somaxconn: 32768
+  net_ipv4_tcp_max_syn_backlog: 8096
+
+# Tags for identification
+tags:
+  environment: production
+  purpose: replica-load-balancer
+  managed_by: ansible
+  server: server-3
